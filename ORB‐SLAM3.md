@@ -50,5 +50,10 @@ sudo apt install -y ros-iron-vision-opencv ros-iron-message-filters libeigen3-de
 cd ~/my_ws/src
 git clone https://github.com/zang09/ORB_SLAM3_ROS2.git orbslam3_ros2
 cd ..
+sudo apt update
+sudo apt install -y \
+  python3-ament-package \
+  ros-iron-ament-cmake \
+  python3-colcon-common-extensions
 colcon build
 ```
