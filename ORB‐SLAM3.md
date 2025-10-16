@@ -35,3 +35,20 @@ chmod +x build.sh
 ```
 
 (Algunas guías recientes recomiendan forzar C++14 antes de ```build.sh``` en sistemas modernos.)
+
+- Dependencias ROS
+
+```bash
+cd
+sudo apt install -y ros-iron-vision-opencv ros-iron-message-filters libeigen3-dev
+# Pangolin (igual que arriba)
+```
+
+- Incluir el wrapper en tu Workspace
+
+```bash
+cd ~/my_ws/src
+git clone https://github.com/zang09/ORB_SLAM3_ROS2.git orbslam3_ros2
+cd ..
+colcon build
+```
