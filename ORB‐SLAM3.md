@@ -32,6 +32,8 @@ sed -i 's/-std=c++11/-std=c++14/g' CMakeLists.txt
 grep -R --line-number "\-std=c\+\+11" .
 chmod +x build.sh
 ./build.sh  # si falla por C++11, cambia a C++14 y reintenta
+cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=14
+make -j$(nproc)
 ```
 
 (Algunas guías recientes recomiendan forzar C++14 antes de ```build.sh``` en sistemas modernos.)
