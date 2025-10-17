@@ -88,3 +88,9 @@ install(TARGETS mono rgbd stereo stereo-inertial
 
 ament_package()
 ```
+
+Para que reconozca los ejecutables
+
+```bash
+export LD_LIBRARY_PATH=/home/chenfu/Dev/ORB_SLAM3/lib:/home/chenfu/Dev/ORB_SLAM3/Thirdparty/DBoW2/lib:/home/chenfu/Dev/ORB_SLAM3/Thirdparty/g2o/lib:$LD_LIBRARY_PATH
+```
