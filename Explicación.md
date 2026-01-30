@@ -4,7 +4,7 @@
 
 - [2. Modelo URDF Dron](#2-Modelo-URDF-Dron)
    - [2.1. Primer Modelo](#21-Primer-Modelo)
-   - [2.2. Macros para Uso de Parámetros](#22-Macros-para-Uso-de-Parámetros)
+   - [2.2. Plugins con Sensores](#22-Plugins-con-Sensores)
 
 - [3. Plugins Gazebo-ROS2](#3-Plugins-Gazebo-ROS2)
    - [3.1. Sensores](#31-Sensores)
@@ -40,7 +40,7 @@
 
 # 2. Modelo URDF Dron
 ## 2.1. Primer Modelo
-## 2.2. Macros para Uso de Parámetros
+## 2.2. Plugins con Sensores
 
 # 3. Plugins Gazebo-ROS2
 ## 3.1. Sensores
