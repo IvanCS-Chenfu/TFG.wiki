@@ -263,9 +263,9 @@ Dependiendo del número de brazos queridos por dron, se utilizará una de estas 
 ```
 
 <p align="center">
-   <img width="373" height="279" alt="image" src="https://github.com/user-attachments/assets/af990941-855f-4920-b360-84760645a703" />
-   <img width="439" height="334" alt="image" src="https://github.com/user-attachments/assets/547c8565-b410-4a7c-8c23-00abc1448206" />
-   <img width="439" height="334" alt="image" src="https://github.com/user-attachments/assets/78031d99-03e7-4d2a-a9b9-61b37b7d4e1b" />
+   <img height="150" alt="image" src="https://github.com/user-attachments/assets/af990941-855f-4920-b360-84760645a703" />
+   <img height="150" alt="image" src="https://github.com/user-attachments/assets/547c8565-b410-4a7c-8c23-00abc1448206" />
+   <img height="150" alt="image" src="https://github.com/user-attachments/assets/78031d99-03e7-4d2a-a9b9-61b37b7d4e1b" />
 </p>
 
 
