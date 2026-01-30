@@ -40,6 +40,235 @@
 
 # 2. Modelo URDF Dron
 ## 2.1. Primer Modelo
+### 2.1.1. Archivo YAML
+La idea es utilizar un archivo ```.yaml``` para poder cambiar los parámetros físicos del dron (tamaños, masas, colores...) de manera sencilla. 
+
+Este es el resultado ([xacro_dron.yaml](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/config/xacro_dron.yaml)). [Bibliografía](https://github.com/IvanCS-Chenfu/ROS2/wiki/Par%C3%A1metros).
+```yaml
+generador_URDF:
+  ros__parameters:
+    fisico.cuerpo.dim: [0.2, 0.2, 0.05] # [x, y, z] en metros
+    fisico.cuerpo.color: "White"      # Empezando en mayúscula
+
+    fisico.cuerpo.masa: 1.0             # en kg
+    fisico.cuerpo.matriz_inercia: [1e-4, 1e-4, 1e-4, 0.0, 0.0, 0.0]  # [ixx, iyy izz, ixy, ixz, iyz]
+
+    fisico.brazos.numero: 4           # 4, 6 u 8
+    fisico.brazos.grados: 45.0        # grados respecto al frente 
+    fisico.brazos.dim: [0.25, 0.01]     # longitud (respecto al centro del cuerpo) y radio en metros
+    fisico.brazos.color: "Gray"       # Empezando en mayúscula
+
+    fisico.brazos.masa: 0.05          # en kg
+    fisico.brazos.matriz_inercia: [1e-5, 1e-5, 1e-5, 0.0, 0.0, 0.0]  # [ixx, iyy izz, ixy, ixz, iyz]
+    
+    fisico.motores.dim: [0.02, 0.02]     # altura y radio en metros
+    fisico.motores.color: "Green"       # Empezando en mayúscula
+
+    fisico.motores.masa: 0.05         # en kg
+    fisico.motores.matriz_inercia: [1e-5, 1e-5, 1e-5, 0.0, 0.0, 0.0] # [ixx, iyy izz, ixy, ixz, iyz]
+```
+
+### 2.1.2. Archivo Launch
+Estos parámetros se pasan al [nodo generador](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/generar_URDF/generador_URDF.cpp) (el cual genera el modelo URDF del dron en Gazebo) mediante el archivo [launch](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/launch/generar_dron.launch.py). [Bibliografía](https://github.com/IvanCS-Chenfu/ROS2/wiki/Archivo-Launch).
+
+```python
+from launch import LaunchDescription
+from launch.actions import ExecuteProcess
+from launch_ros.actions import Node
+
+from launch.substitutions import PathJoinSubstitution
+from launch_ros.substitutions import FindPackageShare
+
+def generate_launch_description():
+
+    
+    params_file = PathJoinSubstitution  ([
+                                            FindPackageShare('mi_TFG'), 'config', 'xacro_dron.yaml'
+                                        ])
+
+    
+    return LaunchDescription([
+
+        # Lanzar Gazebo con el mundo
+        ExecuteProcess(
+            cmd=[
+                'gazebo',
+                '--verbose',
+                '-s', 'libgazebo_ros_factory.so'
+            ],
+            output='screen'
+        ),
+        
+        # Lanzar el nodo que inserta el robot
+        Node(
+            package='mi_TFG',
+            executable='generador_URDF',
+            name='generador_URDF',
+            output='screen',
+            parameters=[params_file]
+        )
+    ])
+```
+
+### 2.1.3. Nodo Generador
+El [nodo generador](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/generar_URDF/generador_URDF.cpp) obtiene  el archivo ```.xml``` y tras obtener los parámetros del archivo ```.yaml```, se los pasa al ```.xml``` como argumentos. [Bibliografía](https://github.com/IvanCS-Chenfu/Gazebo/wiki/URDF#4-Utilizar-datos-ROS2)
+
+```cpp
+// Declarar parámetro (tipo, nombre, valor por defecto)
+this->declare_parameter<std::vector<double>>("fisico.cuerpo.dim", {0.2, 0.2, 0.05});
+this->declare_parameter<std::string>( "fisico.cuerpo.color", "White");
+this->declare_parameter<double>("fisico.cuerpo.masa", 1.0);
+this->declare_parameter<std::vector<double>>("fisico.cuerpo.matriz_inercia", {1e-4, 1e-4, 1e-4, 0.0, 0.0, 0.0});
+
+this->declare_parameter<int>("fisico.brazos.numero", 4);
+this->declare_parameter<double>("fisico.brazos.grados", 45.0);
+this->declare_parameter<std::vector<double>>("fisico.brazos.dim", {0.2, 0.01});
+this->declare_parameter<std::string>( "fisico.brazos.color", "Gray");
+this->declare_parameter<double>("fisico.brazos.masa", 0.05);
+this->declare_parameter<std::vector<double>>("fisico.brazos.matriz_inercia", {1e-5, 1e-5, 1e-5, 0.0, 0.0, 0.0});
+
+this->declare_parameter<std::vector<double>>("fisico.motores.dim", {0.02, 0.02});
+this->declare_parameter<std::string>( "fisico.motores.color", "Red");
+this->declare_parameter<double>("fisico.motores.masa", 0.05);
+this->declare_parameter<std::vector<double>>("fisico.motores.matriz_inercia", {1e-5, 1e-5, 1e-5, 0.0, 0.0, 0.0});
+
+// Obtener parámetro (decir tipo)
+fisico_cuerpo_dim = this->get_parameter("fisico.cuerpo.dim").as_double_array();
+fisico_cuerpo_color = this->get_parameter("fisico.cuerpo.color").as_string();
+fisico_cuerpo_masa = this->get_parameter("fisico.cuerpo.masa").as_double();
+fisico_cuerpo_matriz_inercia = this->get_parameter("fisico.cuerpo.matriz_inercia").as_double_array();
+
+fisico_brazos_numero = this->get_parameter("fisico.brazos.numero").as_int();
+fisico_brazos_grados = this->get_parameter("fisico.brazos.grados").as_double();
+fisico_brazos_dim = this->get_parameter("fisico.brazos.dim").as_double_array();
+fisico_brazos_color = this->get_parameter("fisico.brazos.color").as_string();
+fisico_brazos_masa = this->get_parameter("fisico.brazos.masa").as_double();
+fisico_brazos_matriz_inercia = this->get_parameter("fisico.brazos.matriz_inercia").as_double_array();
+
+fisico_motores_dim = this->get_parameter("fisico.motores.dim").as_double_array();
+fisico_motores_color = this->get_parameter("fisico.motores.color").as_string();
+fisico_motores_masa = this->get_parameter("fisico.motores.masa").as_double();
+fisico_motores_matriz_inercia = this->get_parameter("fisico.motores.matriz_inercia").as_double_array();
+```
+
+```cpp
+std::string nombre_paquete = "mi_TFG";         // Nombre del paquete
+std::string ruta_xacro = "/urdf/dron.xacro";       // Path del .xacro
+
+std::string xacro_path = ament_index_cpp::get_package_share_directory(nombre_paquete) + ruta_xacro;
+
+ // Añadimos argumentos al archvo .xacro
+std::ostringstream args;
+args << " fisico_cuerpo_dim:=" << "\"" << fisico_cuerpo_dim[0] << " " << fisico_cuerpo_dim[1] << " " << fisico_cuerpo_dim[2] << "\""
+     << " fisico_cuerpo_color:=" << fisico_cuerpo_color
+     << " fisico_cuerpo_masa:=" << fisico_cuerpo_masa
+     << " fisico_cuerpo_matriz_inercia:=" << "\"" << fisico_cuerpo_matriz_inercia[0] << " " << fisico_cuerpo_matriz_inercia[1] << " " << fisico_cuerpo_matriz_inercia[2] << " " << fisico_cuerpo_matriz_inercia[3] << " " << fisico_cuerpo_matriz_inercia[4] << " " << fisico_cuerpo_matriz_inercia[5] << "\""
+     << " fisico_brazos_numero:=" << fisico_brazos_numero
+     << " fisico_brazos_grados:=" << fisico_brazos_grados
+     << " fisico_brazos_dim:=" << "\"" << fisico_brazos_dim[0] << " " << fisico_brazos_dim[1] << "\""
+     << " fisico_brazos_color:=" << fisico_brazos_color
+     << " fisico_brazos_masa:=" << fisico_brazos_masa
+     << " fisico_brazos_matriz_inercia:=" << "\"" << fisico_brazos_matriz_inercia[0] << " " << fisico_brazos_matriz_inercia[1] << " " << fisico_brazos_matriz_inercia[2] << " " << fisico_brazos_matriz_inercia[3] << " " << fisico_brazos_matriz_inercia[4] << " " << fisico_brazos_matriz_inercia[5] << "\""
+     << " fisico_motores_dim:=" << "\"" << fisico_motores_dim[0] << " " << fisico_motores_dim[1] << "\""
+     << " fisico_motores_color:=" << fisico_motores_color
+     << " fisico_motores_masa:=" << fisico_motores_masa
+     << " fisico_motores_matriz_inercia:=" << "\"" << fisico_motores_matriz_inercia[0] << " " << fisico_motores_matriz_inercia[1] << " " << fisico_motores_matriz_inercia[2] << " " << fisico_motores_matriz_inercia[3] << " " << fisico_motores_matriz_inercia[4] << " " << fisico_motores_matriz_inercia[5] << "\"";
+
+std::string command = "xacro " + xacro_path + args.str();      // Ejecutamos el procesador xacro por terminal
+```
+
+### 2.1.4. Archivo XACRO
+Finalmente el archivo [dron.xacro](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/urdf/dron.xacro) obtiene los argumentos del [nodo generador](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/generar_URDF/generador_URDF.cpp) para ser utilizados. [Bibliografía](https://github.com/IvanCS-Chenfu/Gazebo/wiki/URDF).
+```xml
+<!-- Propiedades Obtenidas desde "generador_URDF" -->
+<xacro:arg name="fisico_cuerpo_dim" default="0.2 0.2 0.05"/>
+<xacro:arg name="fisico_cuerpo_color" default="White"/>
+<xacro:arg name="fisico_cuerpo_masa" default="1.0"/>
+<xacro:arg name="fisico_cuerpo_matriz_inercia" default="1e-4 1e-4 1e-4 0 0 0"/>
+
+<xacro:arg name="fisico_brazos_numero" default="4"/>
+<xacro:arg name="fisico_brazos_grados" default="45"/>
+<xacro:arg name="fisico_brazos_dim" default="0.2 0.01"/>
+<xacro:arg name="fisico_brazos_color" default="Gray"/>
+<xacro:arg name="fisico_brazos_masa" default="0.05"/>
+<xacro:arg name="fisico_brazos_matriz_inercia" default="1e-5 1e-5 1e-5 0 0 0"/>
+
+<xacro:arg name="fisico_motores_dim" default="0.02 0.02"/>
+<xacro:arg name="fisico_motores_color" default="Red"/>
+<xacro:arg name="fisico_motores_masa" default="0.05"/>
+<xacro:arg name="fisico_motores_matriz_inercia" default="1e-5 1e-5 1e-5 0 0 0"/>
+
+<!-- Se pasa a propiedad para poder hacer cálculos con ella -->
+<xacro:property name="fisico_cuerpo_dim" value="$(arg fisico_cuerpo_dim)"/>
+<xacro:property name="fisico_cuerpo_color" value="$(arg fisico_cuerpo_color)"/>
+<xacro:property name="fisico_cuerpo_masa" value="$(arg fisico_cuerpo_masa)"/>
+<xacro:property name="fisico_cuerpo_matriz_inercia" value="$(arg fisico_cuerpo_matriz_inercia)"/>
+
+<xacro:property name="fisico_brazos_numero" value="$(arg fisico_brazos_numero)"/>
+<xacro:property name="fisico_brazos_grados" value="$(arg fisico_brazos_grados)"/>
+<xacro:property name="fisico_brazos_dim" value="$(arg fisico_brazos_dim)"/>
+<xacro:property name="fisico_brazos_color" value="$(arg fisico_brazos_color)"/>
+<xacro:property name="fisico_brazos_masa" value="$(arg fisico_brazos_masa)"/>
+<xacro:property name="fisico_brazos_matriz_inercia" value="$(arg fisico_brazos_matriz_inercia)"/>
+
+<xacro:property name="fisico_motores_dim" value="$(arg fisico_motores_dim)"/>
+<xacro:property name="fisico_motores_color" value="$(arg fisico_motores_color)"/>
+<xacro:property name="fisico_motores_masa" value="$(arg fisico_motores_masa)"/>
+<xacro:property name="fisico_motores_matriz_inercia" value="$(arg fisico_motores_matriz_inercia)"/>
+```
+
+Se crea una macro por cada "Link" y por cada "Joint" de los brazos y se utilizan en una macro conjunta.
+```xml
+<xacro:macro name="brazo_total" params="name yaw">
+    <xacro:property name="ox" value="${0.5 * float(fisico_brazos_dim.split()[0]) * cos(yaw)}"/>
+    <xacro:property name="oy" value="${0.5 * float(fisico_brazos_dim.split()[0]) * sin(yaw)}"/>
+
+    <xacro:link_arm name="${name}"/>
+    <xacro:joint_cuerpo_brazo name="${name}" xyz="${ox} ${oy} 0" rpy="0 ${pi/2} ${yaw}"/>
+    <xacro:link_motor name="${name}"/>
+    <xacro:joint_brazo_motor name="${name}" xyz="${0.5 * (-float(fisico_motores_dim.split()[0]) - float(fisico_brazos_dim.split()[1]))} 0 ${0.5 * float(fisico_brazos_dim.split()[0])}" rpy="0 ${-pi/2} 0"/>
+</xacro:macro>
+```
+
+Dependiendo del número de brazos queridos por dron, se utilizará una de estas macros.
+```xml
+<xacro:if value="${fisico_brazos_numero == 4}">
+    <xacro:brazo_total name="arriba_izquierda" yaw="${fisico_brazos_grados/180*pi}"/>
+    <xacro:brazo_total name="abajo_izquierda" yaw="${pi - fisico_brazos_grados/180*pi}"/>
+    <xacro:brazo_total name="abajo_derecha" yaw="${pi + fisico_brazos_grados/180*pi}"/>
+    <xacro:brazo_total name="arriba_derecha" yaw="${- fisico_brazos_grados/180*pi}"/>
+</xacro:if>
+
+<!-- MACRO 6 Brazos -->
+<xacro:if value="${fisico_brazos_numero == 6}">
+    <xacro:brazo_total name="arriba_izquierda" yaw="${fisico_brazos_grados/180*pi}"/>
+    <xacro:brazo_total name="izquierda" yaw="${pi/2}"/>
+    <xacro:brazo_total name="abajo_izquierda" yaw="${pi - fisico_brazos_grados/180*pi}"/>
+    <xacro:brazo_total name="abajo_derecha" yaw="${pi + fisico_brazos_grados/180*pi}"/>
+    <xacro:brazo_total name="derecha" yaw="${-pi/2}"/>
+    <xacro:brazo_total name="arriba_derecha" yaw="${- fisico_brazos_grados/180*pi}"/>
+</xacro:if>
+
+<!-- MACRO 8 Brazos -->
+<xacro:if value="${fisico_brazos_numero == 8}">
+    <xacro:brazo_total name="arriba" yaw="0"/>
+    <xacro:brazo_total name="arriba_izquierda" yaw="${fisico_brazos_grados/180*pi}"/>
+    <xacro:brazo_total name="izquierda" yaw="${pi/2}"/>
+    <xacro:brazo_total name="abajo_izquierda" yaw="${pi - fisico_brazos_grados/180*pi}"/>
+    <xacro:brazo_total name="abajo" yaw="${pi}"/>
+    <xacro:brazo_total name="abajo_derecha" yaw="${pi + fisico_brazos_grados/180*pi}"/>
+    <xacro:brazo_total name="derecha" yaw="${-pi/2}"/>
+    <xacro:brazo_total name="arriba_derecha" yaw="${- fisico_brazos_grados/180*pi}"/>
+</xacro:if>
+```
+
+<p align="center">
+   <img width="373" height="279" alt="image" src="https://github.com/user-attachments/assets/af990941-855f-4920-b360-84760645a703" />
+   <img width="439" height="334" alt="image" src="https://github.com/user-attachments/assets/547c8565-b410-4a7c-8c23-00abc1448206" />
+   <img width="439" height="334" alt="image" src="https://github.com/user-attachments/assets/78031d99-03e7-4d2a-a9b9-61b37b7d4e1b" />
+</p>
+
+
 ## 2.2. Plugins con Sensores
 
 # 3. Plugins Gazebo-ROS2
