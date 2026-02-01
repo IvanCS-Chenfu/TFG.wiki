@@ -13,8 +13,8 @@
 
 - [4. Control Trayectoria del Dron](#4-Control-Trayectoria-del-Dron)
    - [4.1. Generar la Trayectoria](#41-Generar-la-Trayectoria)
-   - [4.2. Matemáticas Control](#42-Matemáticas Control)
-   - [4.3. Implementación Nodos ROS2)(#43-Implementación-Nodos-ROS2)
+   - [4.2. Matemáticas Control](#42-Matemáticas-Control)
+   - [4.3. Implementación Nodos ROS2](#43-Implementación-Nodos-ROS2)
    - [4.4. Simulación](#44-Simulación)
 
 - [5. Uso de Cámara](#5-Uso-de-Cámara)
@@ -283,8 +283,180 @@ Dependiendo del número de brazos queridos por dron, se utilizará una de estas 
 # 4. Control Trayectoria del Dron
 ## 4.1. Generar la Trayectoria
 ## 4.2. Matemáticas Control
+### 4.2.1. Datos Iniciales
+Se utilizarán matrices para todo el cálculo. Los datos necesarios a obtener serán:
+- Posición Actual
+
+$$
+x =
+\begin{matrix}
+x \\
+y \\
+z
+\end{matrix}
+$$
+
+- Posición Deseada, dada por la Trayectoria a Seguir (acción).
+
+$$
+x_d =
+\begin{matrix}
+x_d \\
+y_d \\
+z_d
+\end{matrix}
+$$
+
+- Velociadad Actual
+
+$$
+\dot{x} =
+\begin{matrix}
+\dot{x} \\
+\dot{y} \\
+\dot{z}
+\end{matrix}
+$$
+
+- Velocidad Deseada, dada por la Trayectoria a Seguir (acción).
+
+$$
+\dot{x_d} =
+\begin{matrix}
+\dot{x_d} \\
+\dot{y_d} \\
+\dot{z_d}
+\end{matrix}
+$$
+
+- Aceleración Deseada, dada por la Trayectoria a Seguir (acción).
+
+$$
+a_d =
+\begin{matrix}
+\ddot{x_d} \\
+\ddot{y_d} \\
+\ddot{z_d}
+\end{matrix}
+$$
+
+- Jerk Deseada, dada por la Trayectoria a Seguir (acción).
+
+$$
+j_d =
+\begin{matrix}
+\dddot{x_d} \\
+\dddot{y_d} \\
+\dddot{z_d}
+\end{matrix}
+$$
+
+- Matriz de Rotación Actual
+
+$$
+R =
+\begin{matrix}
+r11 & r12 & r13 \\ 
+r21 & r22 & r23 \\ 
+r31 & r32 & r33 
+\end{matrix}
+$$
+
+### 4.2.2. Cálculo de la Fuerza dada por los Motores del Dron
+$$
+F = m*g
+$$
+
+$$
+e_p = x - x_d
+$$
+
+$$
+e_v = \dot{x} - \dot{x_d}
+$$
+
+- La fuerza deseada depende de los errores en posición y velocidad (si no estoy donde quiero, quiero una fuerza que me lleve a donde quiero). Si la aceleraćión es 0, se necesitará una fuerza que compense la gravedad (por eso se suma la $g$).
+
+$$
+F_d = -K_p * e_p - K_v * e_v + m * (a_d + g)
+$$
+
+- La fuerza total dada por los motores es independiente del ángulo querido (los motores solo hace fuerza hacia arriba).
+
+$$
+T = mod(F_d * R)
+$$
+
+### 4.2.3. Obtención de la Matriz de Rotación Deseada
+- El eje {z} querido, es el aquel que coincida con la fuerza deseada:
+
+$$
+{eje}_{zd} = F / mod(F) 
+$$
+
+- $a_{yaw}$ es un vector el cual hace que el eje {x} apunte en la dirección dada por $yaw$ (siempre que el eje {z} no haya cambiado).
+
+$$
+a_{yaw} =
+\begin{matrix}
+cos(yaw_d) \\
+sin(yaw_d) \\
+0
+\end{matrix}
+$$
+
+- Perpendicular a ${eje}_{zd}$ y a $a_{yaw}$ está ${eje}_{yd}$. $a_{yaw}$ y ${eje}_{zd}$ no son perpendiculares, por eso $a_{yaw}$ no es ${eje}_{xd}$.
+
+$$
+{eje}_{yd} = \frac{{eje}_{zd} \times a_{yaw}}{mod({eje}_{zd} \times a_{yaw})}
+$$
+
+- Perpendicular a ambos ejes, se encuentra ${eje}_{xd}$
+
+$$
+{eje}_{xd} = {eje}_{yd} \times {eje}_{zd}
+$$
+
+- Finalmente la matriz de rotación deseada es:
+
+$$
+R_d =
+\begin{matrix}
+{eje}_{xd} & {eje}_{yd} & {eje}_{zd}
+\end{matrix}
+$$
+
+### 4.2.4. Derivación de las matrices 
+Aquí son muchas matemáticas y productos de matrices que no llego a entender.
+
+En la imagen: $b_{1d} = {eje}_{xd}$, $b_{2d} = {eje}_{yd}$, y $b_{3d} = {eje}_{zd}$
+
+<p align="center">
+   <img width="986" height="398" alt="image" src="https://github.com/user-attachments/assets/c2f1538c-cf33-4a06-afb7-5abf04387996" />
+</p>
+
+Finalmente:
+$$
+\dot{R_d} =
+\begin{matrix}
+\dot{b_{1d}} & \dot{b_{2d}} & \dot{b_{3d}}
+\end{matrix}
+$$
+
+$$
+\ddot{R_d} =
+\begin{matrix}
+\ddot{b_{1d}} & \ddot{b_{2d}} & \ddot{b_{3d}}
+\end{matrix}
+$$
+
+### 4.2.5. Cálculo del Torque querido Motores del Dron
+<p align="center">
+   <img width="778" height="461" alt="image" src="https://github.com/user-attachments/assets/3f013c5f-fb12-4938-807d-5f0c29ee001d" />
+</p>
 ## 4.3. Implementación Nodos ROS2
 ## 4.4. Simulación
+
 # 5. Uso de Cámara
 ## 5.1. Monocular
 ## 5.2. Estéreo
