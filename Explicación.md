@@ -7,11 +7,15 @@
    - [2.2. Plugins](#22-Plugins)
 
 - [3. Plugins Gazebo-ROS2](#3-Plugins-Gazebo-ROS2)
-   - [3.1. Sensores](#31-Sensores)
-   - [3.2. Actuadores](#32-Actuadores)
-   - [3.3. Ground Truth](#33-Ground-Truth)
+   - [3.1. Actuadores](#31-Actuadores)
+   - [3.2. Ground Truth](#32-Ground-Truth)
+   - [3.3. Sensores](#33-Sensores)
 
 - [4. Control Trayectoria del Dron](#4-Control-Trayectoria-del-Dron)
+   - [4.1. Generar la Trayectoria](#41-Generar-la-Trayectoria)
+   - [4.2. Matemáticas Control](#42-Matemáticas Control)
+   - [4.3. Implementación Nodos ROS2)(#43-Implementación-Nodos-ROS2)
+   - [4.4. Simulación](#44-Simulación)
 
 - [5. Uso de Cámara](#5-Uso-de-Cámara)
    - [5.1. Monocular](#51-Monocular)
@@ -272,12 +276,15 @@ Dependiendo del número de brazos queridos por dron, se utilizará una de estas 
 ## 2.2. Plugins
 
 # 3. Plugins Gazebo-ROS2
-## 3.1. Sensores
-## 3.2. Actuadores
-## 3.3. Ground Truth
+## 3.1. Actuadores
+## 3.2. Ground Truth
+## 3.3. Sensores
 
 # 4. Control Trayectoria del Dron
-
+## 4.1. Generar la Trayectoria
+## 4.2. Matemáticas Control
+## 4.3. Implementación Nodos ROS2
+## 4.4. Simulación
 # 5. Uso de Cámara
 ## 5.1. Monocular
 ## 5.2. Estéreo
