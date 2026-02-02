@@ -282,6 +282,9 @@ Dependiendo del número de brazos queridos por dron, se utilizará una de estas 
 
 # 4. Control Trayectoria del Dron
 ## 4.1. Generar la Trayectoria
+### 4.1.1. Polinomio Cúbico
+### 4.1.2. Perfil Trapezoidal de Velocidades
+
 ## 4.2. Matemáticas Control
 ### 4.2.1. Datos Iniciales
 Se utilizarán matrices para todo el cálculo. Los datos necesarios a obtener serán:
