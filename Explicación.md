@@ -457,6 +457,7 @@ $$
 <p align="center">
    <img width="778" height="461" alt="image" src="https://github.com/user-attachments/assets/3f013c5f-fb12-4938-807d-5f0c29ee001d" />
 </p>
+
 ## 4.3. Implementación Nodos ROS2
 ## 4.4. Simulación
 
