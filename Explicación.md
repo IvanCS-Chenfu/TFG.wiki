@@ -17,27 +17,23 @@
    - [4.3. Implementación Nodos ROS2](#43-Implementación-Nodos-ROS2)
    - [4.4. Simulación](#44-Simulación)
 
-- [5. Uso de Cámara](#5-Uso-de-Cámara)
-   - [5.1. Monocular](#51-Monocular)
-   - [5.2. Estéreo](#52-Estéreo)
+- [5. ORB-SLAM](#6-ORB-SLAM)
 
-- [6. ORB-SLAM](#6-ORB-SLAM)
+- [6. Nube de Puntos](#7-Nube-de-Puntos)
+   - [6.1. Mapa de Profundidad](#71-Mapa-de-Profundidad)
+   - [6.2. Nube de Puntos](#72-Nube-de-Puntos)
+   - [6.3. Protocolo Anti-Huecos](#73-Protocolo-Anti-Huecos)
 
-- [7. Nube de Puntos](#7-Nube-de-Puntos)
-   - [7.1. Mapa de Profundidad](#71-Mapa-de-Profundidad)
-   - [7.2. Nube de Puntos](#72-Nube-de-Puntos)
-   - [7.3. Protocolo Anti-Huecos](#73-Protocolo-Anti-Huecos)
+- [7. Tratamiento Nube de Puntos](#8-Tratamiento-Nube-de-Puntos)
 
-- [8. Tratamiento Nube de Puntos](#8-Tratamiento-Nube-de-Puntos)
+- [8. MultiDron](#9-MultiDron)
+   - [8.1. Generación](#91-Generación)
+   - [8.2. Mapa Conjunto](#92-Mapa-Conjunto)
 
-- [9. MultiDron](#9-MultiDron)
-   - [9.1. Generación](#91-Generación)
-   - [9.2. Mapa Conjunto](#92-Mapa-Conjunto)
-
-- [10. Implementación Real](#10-Implementación-Real)
-   - [10.1. Componentes](#101-Componentes)
-   - [10.2. Protocolo Anti-Huecos](#102-Protocolo-Anti-Huecos)
-   - [10.3. MultiDron](103-MultiDron)
+- [9. Implementación Real](#10-Implementación-Real)
+   - [9.1. Componentes](#101-Componentes)
+   - [9.2. Protocolo Anti-Huecos](#102-Protocolo-Anti-Huecos)
+   - [9.3. MultiDron](103-MultiDron)
 
 
 # 1. Introducción
@@ -416,6 +412,39 @@ pub_acc_->publish(msg_acc);
 </p>
 
 ## 3.3. Sensores
+### 3.3.1. Cámara
+El principal sensor de este proyecto es la cámara.
+En el [archivo .xacro](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/plugins/plugin_actuar_motores.cpp) se utilizarán los siguientes parámetros para el uso de la cámara.
+
+```xacro
+<xacro:arg name="sensores_camara_porcentaje_estereo" default= "0.3"/>
+<xacro:arg name="sensores_camara_publish_rate" default= "30.0"/>
+<xacro:arg name="sensores_camara_mostrar_gazebo" default= "false"/>
+```
+
+El parámetro ```sensores_camara_porcentaje_estereo``` será el más importante ya que muestra donde se situaran las cámaras en caso de estéreo. Si dicho parámetro es ```1.0``` se pondrán las dos cámaras (dos cuadrados amarillos en la imagen) a los extremos del dron. Sin embargo, si el parámetro es ```0.0``` el dron solo tendrá una cámara (no estéreo) la cual se encontrará en el centro.
+
+<p align="center">
+   <img height="120" alt="image" src="https://github.com/user-attachments/assets/52c05441-6334-49f3-8458-9fba558185f0" />
+   <img height="120" alt="image" src="https://github.com/user-attachments/assets/0d09330b-f15a-4ea5-9ca9-736255004c27" />
+</p>
+
+Los valores intermedios serán distintas posiciones de las dos cámaras (estéreo) sobre la cabeza del dron.
+
+En el archivo ```.xacro``` se crearán macros que construirán los "Links" necesarios (cámaras) y sus "Joints" (para juntarlas con el cuerpo del dron). Finalmente se utilizarán esas macros de la siguiente manera (dependiendo de si es estéreo o mono):
+
+```xml
+<xacro:if value="${sensores_camara_porcentaje_estereo == 0.0}">
+    <xacro:link_camara name="mono"/>
+    <xacro:joint_camara_mono name="mono"/>
+</xacro:if>
+<xacro:unless value="${sensores_camara_porcentaje_estereo == 0.0}">
+    <xacro:link_camara name="izq"/>
+    <xacro:joint_camara_estereo name="izq" derecha="-1.0"/>
+    <xacro:link_camara name="der"/>
+    <xacro:joint_camara_estereo name="der" derecha="1.0"/>
+</xacro:unless>
+```
 
 # 4. Control Trayectoria del Dron
 ## 4.1. Generar la Trayectoria
