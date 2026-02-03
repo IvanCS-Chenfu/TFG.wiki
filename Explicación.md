@@ -892,6 +892,7 @@ En la imagen: $b_{1d} = {eje}_{xd}$, $b_{2d} = {eje}_{yd}$, y $b_{3d} = {eje}_{z
 </p>
 
 Finalmente:
+
 $$
 \dot{R_d} =
 \begin{matrix}
@@ -912,7 +913,134 @@ $$
 </p>
 
 ## 4.3. Implementación Nodos ROS2
+Para la implementación de las ecuaciones físicas en nodos de ROS2, se han utilizado varios parámetros del archivo [tray_dron.yaml](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/config/tray_dron.yaml).
+
+```yaml
+/**:
+  ros__parameters:
+    # !Cuidado con poner trayy xacro juntos: mismo nombre!
+    fisico.cuerpo.masa: 1.4                                           # en kg (total del dron: brazos + motores + cuerpo)
+    fisico.cuerpo.matriz_inercia: [1e-4, 1e-4, 1e-4, 0.0, 0.0, 0.0]   # [ixx, iyy izz, ixy, ixz, iyz] (total del dron: brazos + motores + cuerpo)
+
+    fisico.brazos.longitud: 1.4               # en m (respecto al centro del cuerpo) 
+    fisico.brazos.grados: 45.0                # grados respecto al frente 
+
+    fisico.constante.gravedad: -9.81          # en m/s²
+
+    
+    control.fuerza.kp: 2.5
+    control.fuerza.kv: 5.0
+
+    control.torque.kr: 0.5
+    control.torque.kw: 0.5
+```
+
+En el nodo [control_calcular_fuerzas](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/control_tray/control_calcular_fuerzas.cpp) se le pasarán estos parámetros y obtendrá la pose y la velocidad actual en cada instante de tiempo.
+
+Por otro lado obtendrá la trayectoria utilizando el tópico ```/feedback``` de la acción.
+
+Todo esto se pasará a matrices y vectores de la librería ```<eigen3/Eigen/Dense>``` para las operaciones matriciales y de vectores vistas anteriormente.
+
+Los cálculos no se mencionarán aquí. Sin embargo, se pueden ver en la función ```enviar_fuerzas()``` del nodo nombrado.
+
+A continuación, se calculará las fuerzas y los torques:
+```cpp
+Vector3d F_des = - (Kp * ep) - (Kv * ev) + m * (x_ddot_des - g);        // Desde World
+F_des = R_act.transpose()*F_des;                                        // Desde Cuerpo
+
+Vector3d tau_des = -Kr*er - Kw*ew + J*R_act.transpose()*R_des*Omega_dot_des+ w_b.cross(J*w_b);  // Desde Cuerpo
+```
+
+Finalmente se publicarán ambos valores para que el nodo [aplicar_fuerzas_dron](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/control_tray/aplicar_fuerzas_dron.cpp) calcule que fuerzas enviar a cada motor.
+```cpp
+std_msgs::msg::Float64 fuerza_deseada;
+fuerza_deseada.data = F_des.z();
+pub_fuerza_->publish(fuerza_deseada);
+
+geometry_msgs::msg::Vector3Stamped torque_deseado;
+torque_deseado.header.frame_id = "cuerpo";
+torque_deseado.vector.x = tau_des.x();
+torque_deseado.vector.y = tau_des.y();
+torque_deseado.vector.z = tau_des.z();
+
+pub_torque_->publish(torque_deseado);
+```
+
+### 4.3.1. Dron de 4 Brazos
+
+Las fuerzas y torques ejercidos por cada motor, se relacionan con las fuerzas y torques sobre el sistema del dron de la siguiente manera:
+
+$$
+\begin{matrix}
+T \\
+\tau_x \\
+\tau_y \\
+\tau_z
+\end{matrix}
+=
+\begin{matrix}
+1 & 1 & 1 & 1 \\
+l*sin(\theta) & l*sin(\pi - \theta) & l*sin(\pi + \theta) & l*sin(-\theta) \\
+-l*cos(\theta) & -l*cos(\pi - \theta) & -l*cos(\pi + \theta) & -l*cos(-\theta) \\
+-k & k & -k & k \\
+\end{matrix}
+*
+\begin{matrix}
+f_1 \\
+f_2 \\
+f_3 \\
+f_4
+\end{matrix}
+$$
+
+Debido a ello, el nodo [aplicar_fuerzas_dron](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/control_tray/aplicar_fuerzas_dron.cpp) obtendrá las fuerzas y torques sobre el sistema del dron y los multiplicará por la inversa de dicha matriz cuadrada.
+
+```cpp
+Eigen::Matrix4d A_{Eigen::Matrix4d::Zero()};
+
+A_.setZero();
+A_.row(0) << 1, 1, 1, 1;
+A_(1,0) =  longitud_brazo*s1;
+A_(1,1) =  longitud_brazo*s2;
+A_(1,2) =  longitud_brazo*s3;
+A_(1,3) =  longitud_brazo*s4;
+
+A_(2,0) = -longitud_brazo*c1;
+A_(2,1) = -longitud_brazo*c2;
+A_(2,2) = -longitud_brazo*c3;
+A_(2,3) = -longitud_brazo*c4;
+
+A_(3,0) = -1.0*fuerza2torque;
+A_(3,1) = 1.0*fuerza2torque;
+A_(3,2) = -1.0*fuerza2torque;
+A_(3,3) = 1.0*fuerza2torque;
+
+Ainv_ = A_.inverse();
+
+Eigen::Vector4d U;
+U << fuerza_total, torque.x(), torque.y(), torque.z();
+
+Eigen::Vector4d f = Ainv_ * U;
+```
+
+Estos valores obtenidos serán los que se publiquen en los tópicos del [plugin actuador](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/plugins/plugin_actuar_motores.cpp).
+
+```cpp
+msg.data = f[0];
+pub_motor1->publish(msg);
+msg.data = f[1];
+pub_motor2->publish(msg);
+msg.data = f[2];
+pub_motor3->publish(msg);
+msg.data = f[3];
+pub_motor4->publish(msg);
+```
+
 ## 4.4. Simulación
+
+
+https://github.com/user-attachments/assets/1dd70a0c-c1fa-4409-b77e-2f3e5fd6e7cb
+
 
 # 5. Uso de Cámara
 ## 5.1. Monocular
