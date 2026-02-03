@@ -448,8 +448,17 @@ Para seguir una trayectoria de polinomio cúbico, la trayectoria deberá tener l
 
 $$
 x = a_0 + a_1*t + a_2*t^2 + a_3*t^3
+$$
+
+$$
 v = a_1 + 2*a_2*t + 3*a_3*t^2
+$$
+
+$$
 a = 2*a_2 + 6*a_3*t
+$$
+
+$$
 j = 6*a_3
 $$
 
@@ -457,8 +466,17 @@ Cada coeficiente dependerá de las posiciones y velocidades (tanto iniciales com
 
 $$
 a_0 = q0
+$$
+
+$$
 a_1 = v0
+$$
+
+$$
 a_2 = \frac{3*(qf-q0) - (2*v0 + vf)*tf}{tf^2}
+$$
+
+$$
 a_3 = \frac{2*(q0-qf) - (v0 + vf)*tf}{tf^3}
 $$
 
@@ -543,6 +561,176 @@ goal_handle->publish_feedback(feedback_msg);
 [Grabación de pantalla desde 03-02-26 10:30:41.webm](https://github.com/user-attachments/assets/b6c0f788-c9ea-4117-be9f-c79ace00f6a8)
 
 ### 4.1.2. Perfil Trapezoidal de Velocidades
+Para seguir una trayectoria con un perfil de velocidades trapezoidal, la trayectoria deberá tener la siguiente forma:
+
+<p align="center">
+   <img width="301" height="295" alt="image" src="https://github.com/user-attachments/assets/506b4af5-303c-4e45-93be-07639d39bd88" />
+</p>
+
+- Primer Tramo:
+$$
+x = p_0 +  signo*(\abs{v_0}*t + 0.5*a*t^2)
+$$
+
+$$
+v = signo*(\abs{v_0} + a*t)
+$$
+
+$$
+a = signo*a
+$$
+- Segundo Tramo ($p_1$ es todo lo recorrido hasta ese momento):
+$$
+x = p_1 +  signo*(v_{max}*t)
+$$
+
+$$
+v = signo*(v_{max})
+$$
+
+$$
+a = 0
+$$
+- Tercer Tramo ($p_2$ es todo lo recorrido hasta ese momento):
+$$
+x = p_2 +  signo*(v_{max}*t - 0.5*a*t^2)
+$$
+
+$$
+v = signo*(v_{max} - a*t)
+$$
+
+$$
+a = -signo * a
+$$
+
+Los coeficientes a utilizar ahora son: aceleraciones, velocidad máxima, tiempos (para saber cuando pasar de tramo) y posiciones (iniciales de cada tramo). Estos coeficientes se calcularán para cada variable ("x", "y", "z", y "yaw"). Debido a eso se utilizará en la acción [gen_tray_veltrap.cpp](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/control_tray/gen_tray_veltrap.cpp) la estructura siguiente:
+```cpp
+struct trap_vel
+{
+    double p0, pf;
+    double v0, vf;
+    double tf;
+
+    double a;
+    double s;       // +1 o -1
+    double v_max;   // pico
+
+    double t1, tc, t2;  // duraciones
+    double p1, p2;      // posiciones en cambios
+
+    bool triangular;
+};
+```
+
+En cuanto a la velocidad máxima en cada eje, se da un parámetro que dice el módulo de la velocidad máxima (lo más rapido que puede ir el dron en cualquier dirección). Para pasar dicha velocidad a cada eje, se proyecta el valor sobre el vector $q_f - q_0$ utilizando la función ```proyección()```.
+
+Una vez obtenida la velocidad máxima del eje, se calcula la aceleración querida en los tramos 1 y 3 en la función ```calcular_coeficientes()```.
+```cpp
+c.a = vmax/t_a;
+```
+
+Con esta, se calculará la distancia que se recorrería en los tramos 1 y 3. Si esta fuese mayor a la distancia que queremos recorrer, estaríamos hablando de un perfil de velocidades triangular.
+
+- Perfil Triaungular
+```cpp
+double x1 = (vmax*vmax-v0*v0)/(2*c.a);
+double x2 = (vmax*vmax-vf*vf)/(2*c.a);
+
+if (x1 + x2 >= std::abs(qf - q0))     // Triangular
+```
+
+En este caso, puede que los puntos inicial y final estén tan cerca que la aceleración no llegue a la velocidad máxima. Debido a ello la nueva velocidad máxima será:
+```cpp
+c.v_max = std::sqrt(std::max(0.0, c.a*std::abs(qf - q0) + 0.5*(std::abs(v0)*std::abs(v0) + std::abs(vf)*std::abs(vf))));
+```
+
+Se calcularán finalmente los tiempos de las 2 fases (1 y 3) y las posiciones finales de cada fase (área bajo la curva de la velocidad).
+```cpp
+c.t1 = (c.v_max - std::abs(v0)) / c.a;
+.t2 = (c.v_max - std::abs(vf)) / c.a;
+c.tc = 0.0;
+
+const double dx1 = 0.5*(std::abs(v0) + c.v_max)*c.t1;
+c.p1 = q0 + c.s * dx1;
+c.p2 = c.p1;
+c.tf = c.t1 + c.t2; 
+```
+
+- Perfil Trapezoidal
+```cpp
+double x1 = (vmax*vmax-v0*v0)/(2*c.a);
+double x2 = (vmax*vmax-vf*vf)/(2*c.a);
+
+if (x1 + x2 >= std::abs(qf - q0))     // Triangular
+/* Cuerpo Triangular*/
+else                        // Trapezoidal
+```
+
+En este caso la velocidad máxima si será la calculada mediante proyección y se calculan tambié los tiempos y las posiciones de las 3 fases.
+```cpp
+c.v_max = vmax;
+
+c.t1 = (c.v_max - std::abs(v0))/c.a;
+c.tc = (std::abs(qf - q0) - x1 - x2) / c.v_max;
+c.t2 = (c.v_max - std::abs(vf))/c.a;
+
+const double dx1 = 0.5*(std::abs(v0) + c.v_max)*c.t1;
+c.p1 = q0 + c.s * dx1;
+c.p2 = c.p1 + c.s * (c.v_max * c.tc);
+c.tf = c.t1 + c.tc + c.t2;
+```
+
+Los valores de los coeficientes se evaluan en la función ```eval_trap()```.
+
+```cpp
+if (tt <= c.t1)
+{
+    const double tau = tt;
+
+    a    =  c.s * c.a;
+    v    =  c.s * (std::abs(c.v0) + c.a*tau);
+    p    =  c.p0 + c.s * (std::abs(c.v0)*tau + 0.5*c.a*tau*tau);
+}
+else if (tt <= c.t1 + c.tc)     // si es triangular -> c.tc = 0 -> no se da este caso
+{
+    const double tau = tt - c.t1;
+
+    a    = 0.0;
+    v    = c.s * c.v_max;
+    p    = c.p1 + c.s * (c.v_max * tau);
+}
+else
+{
+    const double tau = tt - (c.t1 + c.tc);
+
+    a    = -c.s * c.a;
+    v    =  c.s * (c.v_max - c.a*tau);
+    p    =  c.p2 + c.s * (c.v_max*tau - 0.5*c.a*tau*tau);
+}
+```
+
+Finalmente se publica la trayectoria en el tópico ```/feedback```.
+```cpp
+t = (this->get_clock()->now() - t0).seconds();
+
+std_msgs::msg::Float64MultiArray msg_x = eval_trap(cx, t);
+std_msgs::msg::Float64MultiArray msg_y = eval_trap(cy, t);
+std_msgs::msg::Float64MultiArray msg_z = eval_trap(cz, t);
+std_msgs::msg::Float64MultiArray msg_yaw = eval_trap(cyaw, t);
+
+feedback_msg->t_act = static_cast<float>(t);
+feedback_msg->x   = msg_x;
+feedback_msg->y   = msg_y;
+feedback_msg->z   = msg_z;
+feedback_msg->yaw = msg_yaw;
+
+goal_handle->publish_feedback(feedback_msg); 
+```
+
+[Grabación de pantalla desde 03-02-26 11:21:36.webm](https://github.com/user-attachments/assets/f112da6d-6c67-41b6-878c-4e34d6e89603)
+
+
 
 ## 4.2. Matemáticas Control
 ### 4.2.1. Datos Iniciales
