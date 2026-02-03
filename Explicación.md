@@ -277,12 +277,271 @@ Dependiendo del número de brazos queridos por dron, se utilizará una de estas 
 
 # 3. Plugins Gazebo-ROS2
 ## 3.1. Actuadores
+En cuanto a los actuadores utilizados para el dron, tenemos los motores. Según el parámetro ```fisico_brazos_numero``` tendremos más o menos "Links" sobre los que realizar una fuerza y un torque (actuaciones que realizaría un motor). [Bibliografía](https://github.com/IvanCS-Chenfu/Gazebo/wiki/Actuadores-y-Sensores#21-Links).
+
+Debido a eso, en nuestro [archivo. xacro](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/urdf/dron_plugins.xacro), dentro de las macros ```<xacro:if ...>```, introduciremos un plugin de gazebo con tantos tópicos como motores ("Links" sobre los que actuar) tengamos.
+
+```xacro
+<xacro:if value="${fisico_brazos_numero == 6}">
+    <!-- Crear Brazos -->
+    <xacro:brazo_total name="arriba_izquierda" yaw="${fisico_brazos_grados/180*pi}"/>
+    <xacro:brazo_total name="izquierda" yaw="${pi/2}"/>
+    <xacro:brazo_total name="abajo_izquierda" yaw="${pi - fisico_brazos_grados/180*pi}"/>
+    <xacro:brazo_total name="abajo_derecha" yaw="${pi + fisico_brazos_grados/180*pi}"/>
+    <xacro:brazo_total name="derecha" yaw="${-pi/2}"/>
+    <xacro:brazo_total name="arriba_derecha" yaw="${- fisico_brazos_grados/180*pi}"/>
+
+    <!-- Plugin Motores -->
+    <gazebo> 
+        <plugin name="plugin_actuar_motores" filename="libplugin_actuar_motores.so">
+            <motor1>arriba_izquierda_motor</motor1>
+            <topic1>motor/arr_iz</topic1>
+
+            <motor2>izquierda_motor</motor2>
+            <topic2>motor/iz</topic2>
+
+            <motor3>abajo_izquierda_motor</motor3>
+            <topic3>motor/ab_iz</topic3>
+
+            <motor4>abajo_derecha_motor</motor4>
+            <topic4>motor/ab_der</topic4>
+
+            <motor5>derecha_motor</motor5>
+            <topic5>motor/der</topic5>
+
+            <motor6>arriba_derecha_motor</motor6>
+            <topic6>motor/arr_der</topic6>
+
+            <fuerza2torque>${actuadores_conversor_fuerza2torque}</fuerza2torque>
+        </plugin>
+    </gazebo>
+</xacro:if>
+```
+
+Este "tag" llama al [plugin "Actuar Motores"](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/plugins/plugin_actuar_motores.cpp) el cual realiza lo siguiente:
+- Se suscribe a los tópicos dados por el archivo ```.xacro```. 
+```cpp
+// Crear suscripción a cada tópico
+subs_[i] = ros_node_->create_subscription<std_msgs::msg::Float64>
+(topic_names_[i], 10, [this, i](const std_msgs::msg::Float64::SharedPtr msg)
+{
+    this->OnWrench(i, msg);
+});
+```
+- Obtiene la fuerza del tópico suscrito. El torque es proporcional a la fuerza realizada. Cáda hélice gira en el sentido para evitar que el dron rote sobre su eje {z} por tercera ley de newton (en la imagen siguiente cada color representa una dirección de giro).
+```cpp
+void OnWrench(int idx, const std_msgs::msg::Float64::SharedPtr msg) 
+{
+last_forces_[idx]  = {0, 0, msg->data};
+last_torques_[idx] = {0, 0, msg->data*fuerza2torque};
+
+if (idx%2 == 0)
+{
+    last_torques_[idx] = -last_torques_[idx];
+}
+}
+```
+<p align="center">
+   <img height="300" alt="ChatGPT Image 3 feb 2026, 09_55_16" src="https://github.com/user-attachments/assets/4165ffbf-41e4-4ea2-bcfd-5fb6ba0f0b43"/>
+</p>
+
+- Finalmente, el plugin aplica la fuerza en los motores ("Links") elegidos por el tópico donde se ha publicado. En la imagen se muestran los tópicos para un dron de 4 hélices.
+```cpp
+void OnUpdate() 
+{
+  for (int i = 0; i < numero_motores; ++i)
+  {
+    if (links_[i])
+    {
+      links_[i]->AddRelativeForce(last_forces_[i]);     // Sobre el centro de masas
+      links_[i]->AddRelativeTorque(last_torques_[i]);   // Sobre el centro de masas
+    }
+  }
+}
+```
+<p align="center">
+   <img width="144" height="73" alt="image" src="https://github.com/user-attachments/assets/ff8e1567-ef41-4b75-8da1-99b2d982b43d" />
+</p>
+
+
 ## 3.2. Ground Truth
+Con el fin de construir un buen control del dron, se obtienen los valores de "Pose", "Velocidad" y "Aceleración" real del drón (Ground Truth). [Bibliografía](https://github.com/IvanCS-Chenfu/Gazebo/wiki/Actuadores-y-Sensores#31-Links).
+
+Para ello, en nuestro [archivo. xacro](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/urdf/dron_plugins.xacro), introduciremos un plugin de gazebo con un tópico para cada variable a obtener.
+
+```xacro
+<gazebo> 
+    <plugin name="plugin_sensor_groundtrurh" filename="libplugin_sensor_groundtrurh.so">
+        <link_name>cuerpo</link_name>
+
+        <topic_pose>sensor/GT/pose</topic_pose>
+        <topic_vel>sensor/GT/vel</topic_vel>
+        <topic_acc>sensor/GT/acc</topic_acc>
+
+        <publish_rate>${sensores_ground_truth_publish_rate}</publish_rate>
+        <frame_id>world</frame_id>
+        <frame_propio>false</frame_propio>
+    </plugin>
+</gazebo>
+```
+
+Este "tag" llama al [plugin "Sensor GroundTruth"](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/plugins/plugin_sensor_groundtrurh.cpp) el cual realiza lo siguiente:
+- Publica en los tópicos dados por el archivo ```.xacro```. 
+```cpp
+pub_pose_ = ros_node_->create_publisher<geometry_msgs::msg::PoseStamped>(topic_pose_name_, 10);
+pub_vel_ = ros_node_->create_publisher<geometry_msgs::msg::TwistStamped>(topic_vel_name_, 10);
+pub_acc_ = ros_node_->create_publisher<geometry_msgs::msg::AccelStamped>(topic_acc_name_, 10);
+```
+- Obtiene la pose, la velocidad y la aceleración (mediante derivación) del dron.
+```cpp
+const auto pose = link_->WorldPose();
+
+auto v_lin = link_->WorldLinearVel();
+auto v_ang = link_->WorldAngularVel();
+
+const double dt = (sim_time - prev_time_).Double();
+
+ignition::math::Vector3d a_lin = (v_lin - prev_v_lin_) / dt;
+ignition::math::Vector3d a_ang = (v_ang - prev_v_ang_) / dt;
+```
+
+- Finalmente, el plugin publica los valores en los tópicos correspondientes. En la imagen se muestran los tópicos de los cuales se obtienen el "Ground Truth".
+```cpp
+pub_pose_->publish(msg_pose);
+pub_vel_->publish(msg_vel);
+pub_acc_->publish(msg_acc);
+```
+<p align="center">
+   <img width="149" height="57" alt="image" src="https://github.com/user-attachments/assets/b8316934-27b8-4f6f-b76f-5ebfdafb251f" />
+</p>
+
 ## 3.3. Sensores
 
 # 4. Control Trayectoria del Dron
 ## 4.1. Generar la Trayectoria
+Para generar las trayectorias se han utilizado Acciones de ROS2 ([Bibliografía](https://github.com/IvanCS-Chenfu/ROS2/wiki/Acciones)). El usuario introducirá un "Goal" al servidor de la acción (posición a la que ir en el tiempo deseado) y la accción publicará en su tópico ```/feedback``` la trayectoria a seguir en cada instante de tiempo.
+
+La interfaz de la acción a usar es [TrayAction.action](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/action/TrayAction.action)
+```action
+# entrada
+geometry_msgs/PoseStamped target_pose
+float32 tx
+float32 ty
+float32 tz
+float32 tyaw
+---
+# salida
+bool success
+float32 t_total
+---
+# Feedback
+float32 t_act
+# Para cada eje: [pos, vel, acc, jerk, ratio]  (5 elementos)
+std_msgs/Float64MultiArray x
+std_msgs/Float64MultiArray y
+std_msgs/Float64MultiArray z
+std_msgs/Float64MultiArray yaw
+```
+
 ### 4.1.1. Polinomio Cúbico
+Para seguir una trayectoria de polinomio cúbico, la trayectoria deberá tener la siguiente forma:
+
+$$
+x = a_0 + a_1*t + a_2*t^2 + a_3*t^3
+v = a_1 + 2*a_2*t + 3*a_3*t^2
+a = 2*a_2 + 6*a_3*t
+j = 6*a_3
+$$
+
+Cada coeficiente dependerá de las posiciones y velocidades (tanto iniciales como finales) y del tiempo que tarde en llegar a la posición final.
+
+$$
+a_0 = q0
+a_1 = v0
+a_2 = \frac{3*(qf-q0) - (2*v0 + vf)*tf}{tf^2}
+a_3 = \frac{2*(q0-qf) - (v0 + vf)*tf}{tf^3}
+$$
+
+Esto se calculará para cada variable ("x", "y", "z", y "yaw"). Debido a eso se utilizará en la acción [gen_tray_punto.cpp](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/control_tray/gen_tray_punto.cpp) la estructura siguiente:
+```cpp
+struct coef_cubic
+{
+    double a0;
+    double a1;
+    double a2;
+    double a3;
+
+    double tf;
+};
+
+coef_cubic calcular_coeficientes(double q0, double qf, double v0, double vf, double tf)
+{
+    coef_cubic c;
+    c.tf = tf;
+    c.a0 = q0;
+    c.a1 = v0;
+    c.a2 = (3.0*(qf - q0) - (2.0*v0 + vf)*tf) / (tf*tf);
+    c.a3 = (2.0*(q0 - qf) + (v0 + vf)*tf) / (tf*tf*tf);
+
+    return c;
+}
+```
+
+Los valores de los coeficientes se evaluan en la función ```eval_cubic()```.
+
+```cpp
+std_msgs::msg::Float64MultiArray eval_cubic(const coef_cubic &c, double t)
+{
+    std_msgs::msg::Float64MultiArray msg;
+    msg.data.resize(5);
+    
+    double tt  = t;
+    double tt2 = t * t;
+    double tt3 = t * t * t;
+
+    if (c.tf > t)
+    {
+        tt  = t;
+        tt2 = t * t;
+        tt3 = t * t * t;
+    }
+    else
+    {
+        tt  = c.tf;
+        tt2 = c.tf * c.tf;
+        tt3 = c.tf * c.tf * c.tf;
+    }
+
+    msg.data[0]  = c.a0 + c.a1*tt + c.a2*tt2 + c.a3*tt3;
+    msg.data[1]  = c.a1 + 2.0*c.a2*tt + 3.0*c.a3*tt2;
+    msg.data[2]  = 2.0*c.a2 + 6.0*c.a3*tt;
+    msg.data[3] = 6.0*c.a3;
+    msg.data[4] = (tt / c.tf) * 100.0;
+
+    return msg;
+}
+```
+
+Finalmente se publica la trayectoria en el tópico ```/feedback```.
+```cpp
+t = (this->get_clock()->now() - t0).seconds();
+
+std_msgs::msg::Float64MultiArray msg_x = eval_cubic(cx, t);
+std_msgs::msg::Float64MultiArray msg_y = eval_cubic(cy, t);
+std_msgs::msg::Float64MultiArray msg_z = eval_cubic(cz, t);
+std_msgs::msg::Float64MultiArray msg_yaw = eval_cubic(cyaw, t);
+
+feedback_msg->t_act = static_cast<float>(t);
+feedback_msg->x   = msg_x;
+feedback_msg->y   = msg_y;
+feedback_msg->z   = msg_z;
+feedback_msg->yaw = msg_yaw;
+
+goal_handle->publish_feedback(feedback_msg); 
+```
+
+[Grabación de pantalla desde 03-02-26 10:30:41.webm](https://github.com/user-attachments/assets/b6c0f788-c9ea-4117-be9f-c79ace00f6a8)
+
 ### 4.1.2. Perfil Trapezoidal de Velocidades
 
 ## 4.2. Matemáticas Control
