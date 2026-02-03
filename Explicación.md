@@ -443,6 +443,10 @@ std_msgs/Float64MultiArray z
 std_msgs/Float64MultiArray yaw
 ```
 
+Se eligirá la trayectoria utilizando el parámetro ```control.tray.usar_veltrap: 'false'``` del archivo [tray_dron.yaml](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/config/tray_dron.yaml).
+
+Esto activará en el launch [generar_dron](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/launch/generar_dron.launch.py) una acción u otra.
+
 ### 4.1.1. Polinomio Cúbico
 Para seguir una trayectoria de polinomio cúbico, la trayectoria deberá tener la siguiente forma:
 
@@ -623,7 +627,9 @@ struct trap_vel
 };
 ```
 
-En cuanto a la velocidad máxima en cada eje, se da un parámetro que dice el módulo de la velocidad máxima (lo más rapido que puede ir el dron en cualquier dirección). Para pasar dicha velocidad a cada eje, se proyecta el valor sobre el vector $q_f - q_0$ utilizando la función ```proyección()```.
+En cuanto a la velocidad máxima en cada eje, se da un parámetro que dice el módulo de la velocidad máxima (lo más rapido que puede ir el dron en cualquier dirección). Los parámetros (velocidad máxima y tiempo de aceleración) a utilizar se encontrarán en el archivo [tray_dron.yaml](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/config/tray_dron.yaml).
+
+Para pasar dicha velocidad a cada eje, se proyecta el valor sobre el vector $q_f - q_0$ utilizando la función ```proyección()```.
 
 Una vez obtenida la velocidad máxima del eje, se calcula la aceleración querida en los tramos 1 y 3 en la función ```calcular_coeficientes()```.
 ```cpp
