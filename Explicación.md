@@ -1118,6 +1118,10 @@ También es necesario poner un ```/namespace``` por dron para no solapar tópico
    <img width="265" height="651" alt="image" src="https://github.com/user-attachments/assets/9665c0f2-89f5-4583-8977-74765506849f" />
 </p>
 
+Se puede comprobar en el siguiente video como funcionan perfectamente los drones conjuntos.
+
+[Grabación de pantalla desde 03-02-26 12:35:10.webm](https://github.com/user-attachments/assets/d8a57e8c-db9c-42b2-8557-7fce2a3411ab)
+
 ## 9.2. Mapa Conjunto
 
 # 10. Implementación Real
