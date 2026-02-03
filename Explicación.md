@@ -1039,6 +1039,7 @@ pub_motor4->publish(msg);
 ## 4.4. Simulación
 
 - Gráfica Error (pose "Ground Truth" vs pose Trayectoria) con Trayectoria Cúbica
+
 https://github.com/user-attachments/assets/1dd70a0c-c1fa-4409-b77e-2f3e5fd6e7cb
 
 - Gráfica Error (pose "Ground Truth" vs pose Trayectoria) con Trayectoria de Velocidad Trapezoidal
