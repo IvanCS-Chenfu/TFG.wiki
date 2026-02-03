@@ -1038,9 +1038,12 @@ pub_motor4->publish(msg);
 
 ## 4.4. Simulación
 
-
+- Gráfica Error (pose "Ground Truth" vs pose Trayectoria) con Trayectoria Cúbica
 https://github.com/user-attachments/assets/1dd70a0c-c1fa-4409-b77e-2f3e5fd6e7cb
 
+- Gráfica Error (pose "Ground Truth" vs pose Trayectoria) con Trayectoria de Velocidad Trapezoidal
+
+[Grabación de pantalla desde 03-02-26 12:14:55.webm](https://github.com/user-attachments/assets/12023cbe-c27c-4229-a133-fdaed8dd415a)
 
 # 5. Uso de Cámara
 ## 5.1. Monocular
