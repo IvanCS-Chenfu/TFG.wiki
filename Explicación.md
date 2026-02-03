@@ -1061,6 +1061,63 @@ https://github.com/user-attachments/assets/1dd70a0c-c1fa-4409-b77e-2f3e5fd6e7cb
 
 # 9. MultiDron
 ## 9.1. Generación
+Para generar varios drones se va a reutilizar el archivo [generar_dron.launch.py](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/launch/generar_dron.launch.py) (archivo ```.launch``` el cual genera un solo dron). Se creará un nuevo archivo ```.launch``` el cual llame al anterior "n" veces. Este archivo será [multi_dron.launch.py](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/launch/multi_dron.launch.py).
+
+Este archivo ejecuta gazebo, obtiene el "Path" del primer "launch" y lo ejecuta "n" veces".
+```python
+ld = LaunchDescription()
+
+ld.add_action(
+                ExecuteProcess
+                (
+                    cmd=[
+                        'gazebo',
+                        '--verbose',
+                        '-s', 'libgazebo_ros_factory.so'],
+                    output='screen'
+                )
+            )
+ld.add_action(
+                Node(
+                        package='mi_tfg',
+                        executable='clock',
+                        name='clock',
+                    )
+            )
+
+
+
+for i in range(n):
+    ld.add_action(
+                    GroupAction
+                    ([
+                        PushRosNamespace(f'{namespace_base}_{i}'),
+                        IncludeLaunchDescription(
+                                                    PythonLaunchDescriptionSource(single_launch_path),
+                                                    launch_arguments={'start_gazebo': 'false'}.items()      ## Enviar al launch "generar_dron" para que no abra gazebo n veces
+                                                ),
+                    ])
+                )
+    
+return ld
+```
+
+Para saber cuantos drones lanzar, utiliza el archivo [sim_dron.yaml](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/config/sim_dron.yaml) el cual es utilizado tambien por el [nodo generador](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/src/generar_URDF/generador_URDF.cpp) para crear un cuadrado en el que aparecerán los drones de manera aleatoria.
+```yaml
+/**:
+  ros__parameters:
+    dron.numero: 4
+    dron.namespace_base: "dron" 
+    dron.spawn_box: [-5.0, 5.0, -5.0, 5.0] # [x1, x2, y1, y2] en metros
+```
+
+También es necesario poner un ```/namespace``` por dron para no solapar tópicos ni nodos. Todos los tópicos utilizados hasta ahora son relativos (no tienen ```/``` delante) por lo que se puede poner perfectamente un ```/namespace```.
+
+<p align="center">
+   <img width="335" height="366" alt="image" src="https://github.com/user-attachments/assets/c1ea9835-7d4a-4fe8-8b85-b1778aa662b1" />
+   <img width="265" height="651" alt="image" src="https://github.com/user-attachments/assets/9665c0f2-89f5-4583-8977-74765506849f" />
+</p>
+
 ## 9.2. Mapa Conjunto
 
 # 10. Implementación Real
