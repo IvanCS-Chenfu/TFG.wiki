@@ -1075,21 +1075,17 @@ https://github.com/user-attachments/assets/1dd70a0c-c1fa-4409-b77e-2f3e5fd6e7cb
 
 [Grabación de pantalla desde 03-02-26 12:14:55.webm](https://github.com/user-attachments/assets/12023cbe-c27c-4229-a133-fdaed8dd415a)
 
-# 5. Uso de Cámara
-## 5.1. Monocular
-## 5.2. Estéreo
+# 5. ORB-SLAM
 
-# 6. ORB-SLAM
+# 6. Mapa de Profundidad
+## 6.1. Mapa de Profundidad
+## 6.2. Nube de Puntos
+## 6.3. Protocolo Anti-Huecos
 
-# 7. Mapa de Profundidad
-## 7.1. Mapa de Profundidad
-## 7.2. Nube de Puntos
-## 7.3. Protocolo Anti-Huecos
+# 7. Tratamiento Nube de Puntos
 
-# 8. Tratamiento Nube de Puntos
-
-# 9. MultiDron
-## 9.1. Generación
+# 8. MultiDron
+## 8.1. Generación
 Para generar varios drones se va a reutilizar el archivo [generar_dron.launch.py](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/launch/generar_dron.launch.py) (archivo ```.launch``` el cual genera un solo dron). Se creará un nuevo archivo ```.launch``` el cual llame al anterior "n" veces. Este archivo será [multi_dron.launch.py](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/launch/multi_dron.launch.py).
 
 Este archivo ejecuta gazebo, obtiene el "Path" del primer "launch" y lo ejecuta "n" veces".
@@ -1151,9 +1147,9 @@ Se puede comprobar en el siguiente video como funcionan perfectamente los drones
 
 [Grabación de pantalla desde 03-02-26 12:35:10.webm](https://github.com/user-attachments/assets/d8a57e8c-db9c-42b2-8557-7fce2a3411ab)
 
-## 9.2. Mapa Conjunto
+## 8.2. Mapa Conjunto
 
-# 10. Implementación Real
-## 10.1. Componentes
-## 10.2. Protocolo Anti-Huecos
-## 10.3. MultiDron
+# 9. Implementación Real
+## 9.1. Componentes
+## 9.2. Protocolo Anti-Huecos
+## 9.3. MultiDron
