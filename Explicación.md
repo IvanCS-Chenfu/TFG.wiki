@@ -1080,7 +1080,60 @@ https://github.com/user-attachments/assets/1dd70a0c-c1fa-4409-b77e-2f3e5fd6e7cb
 ## 5.1. Instalación
 Para la instalación de ORB-SLAM se seguirá lo dicho en [este enlace](https://github.com/zang09/ORB_SLAM3_ROS2).
 
-Una vez instalado ORB-SLAM y el bridge para ROS2, 
+Una vez instalado ORB-SLAM y el bridge para ROS2, se crea un nuevo [archivo .launch](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/launch/orbslam_use.launch.py) para ejecutar los nuevos nodos dependiendo de si tenemos estéreo o mono.
+
+Este launch se ejecutará en por el archivo [generar_dron.launch.py](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/launch/generar_dron.launch.py) si el parámetro ```orbslam.activar``` de [sim_dron.yaml](https://github.com/IvanCS-Chenfu/TFG/blob/main/mi_TFG/config/sim_dron.yaml) es "True".
+
+```python
+orbslam_launch_path = os.path.join (get_package_share_directory('mi_tfg'), 'launch', 'orbslam_use.launch.py')
+...
+default_activar_orbslam = str(params_sim.get('orbslam.activar', 'false'))
+...
+IncludeLaunchDescription(
+     PythonLaunchDescriptionSource(orbslam_launch_path),
+     condition=IfCondition(activar_orbslam)
+     ),
+```
+
+Este nuevo launch también obtendrá ```orbslam.estereo``` del mismo ```.yaml``` el cual elegirá uno de los nodos (setereo o mono) a ejecutar.
+```python
+mono_node = Node(
+                condition=UnlessCondition(usar_estereo), 
+                package='orbslam3',
+                executable='mono',
+                name='orbslam3_mono',
+                output='screen',
+                arguments=[vocab, yaml_mono],
+                parameters=[{'use_sim_time': use_sim_time}],
+                remappings=[
+                            ('camera', 'sensor/camara_mono/image_raw')
+                            ],
+                )
+
+stereo_node = Node(
+                condition=IfCondition(usar_estereo), 
+                package='orbslam3',
+                executable='stereo',
+                name='orbslam3_stereo',
+                output='screen',
+                arguments=[vocab, yaml_stereo, rectify],
+                parameters=[{'use_sim_time': use_sim_time}],
+                remappings=[
+                            ('camera/left',  'sensor/camara_izq/image_raw'),
+                            ('camera/right', 'sensor/camara_der/image_raw')
+                            ],
+                )
+```
+
+Estos nodos remapean los tópicos de los drones para ser utilizados por ORB-SLAM.
+
+- Mono
+
+https://github.com/user-attachments/assets/39f8c145-0afc-44e0-8f17-22bf01dde190
+
+- Estéreo
+
+https://github.com/user-attachments/assets/b7d9d5eb-3a51-4fca-b12b-63ceab840aa4
 
 # 6. Mapa de Profundidad
 ## 6.1. Mapa de Profundidad
