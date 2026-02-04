@@ -18,6 +18,7 @@
    - [4.4. Simulación](#44-Simulación)
 
 - [5. ORB-SLAM](#6-ORB-SLAM)
+   - [5.1. Instalación](#51-Instalación)
 
 - [6. Nube de Puntos](#7-Nube-de-Puntos)
    - [6.1. Mapa de Profundidad](#71-Mapa-de-Profundidad)
@@ -440,9 +441,9 @@ En el archivo ```.xacro``` se crearán macros que construirán los "Links" neces
 </xacro:if>
 <xacro:unless value="${sensores_camara_porcentaje_estereo == 0.0}">
     <xacro:link_camara name="izq"/>
-    <xacro:joint_camara_estereo name="izq" derecha="-1.0"/>
+    <xacro:joint_camara_estereo name="izq" izquierda="1.0"/>
     <xacro:link_camara name="der"/>
-    <xacro:joint_camara_estereo name="der" derecha="1.0"/>
+    <xacro:joint_camara_estereo name="der" izquierda="1.0"/>
 </xacro:unless>
 ```
 
@@ -1076,6 +1077,10 @@ https://github.com/user-attachments/assets/1dd70a0c-c1fa-4409-b77e-2f3e5fd6e7cb
 [Grabación de pantalla desde 03-02-26 12:14:55.webm](https://github.com/user-attachments/assets/12023cbe-c27c-4229-a133-fdaed8dd415a)
 
 # 5. ORB-SLAM
+## 5.1. Instalación
+Para la instalación de ORB-SLAM se seguirá lo dicho en [este enlace](https://github.com/zang09/ORB_SLAM3_ROS2).
+
+Una vez instalado ORB-SLAM y el bridge para ROS2, 
 
 # 6. Mapa de Profundidad
 ## 6.1. Mapa de Profundidad
